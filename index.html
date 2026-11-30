@@ -47,4 +47,230 @@ footer p{margin:0}footer a{color:#a8a29b}
 <footer><p>© Dawn Studio · OpenQuantum</p><p><a href="https://dawnstudio.app/">Dawn Studio</a> · <a href="#top">Back to top ↑</a></p></footer>
 </div><script>const I={"en": {"promise": "From now on the quantum world is no longer mysterious to ordinary people — it becomes an everyday topic, even for kids.", "status": "Founding — initialized, first release in preparation", "sections": "<section class=\"card\"><h2>What it is</h2><p>The school’s quantum hall, built to the OpenMath standard — real interactive things first, never hand-waved mysticism. The core wonders, made touchable: superposition, the observer/measurement problem, entanglement, uncertainty, wave–particle duality, and the double-slit experiment as the founding exhibit. Every analogy is labelled as a finger, not the moon — the hall teaches where each picture breaks. Every card separates what experiments show, what interpretations argue, and what sellers invent.</p></section><section class=\"card\"><h2>END GOAL</h2><p>OpenQuantum fills the gap its founder named plainly: quantum mechanics is his favourite topic, and he does not fully understand it. DawnSci computes the numbers; OpenQuantum makes a ten-year-old able to ask the right questions about them. Interpretations — Copenhagen, many-worlds, pilot-wave — are labelled as interpretations, under the school’s truth-label discipline.</p></section><section class=\"card\"><h2>ROADMAP</h2><ul><li>Double-slit, playable: fire one particle at a time, watch the pattern assemble — the single most honest magic trick in physics.</li><li>The moon question, as a game: what changes when you look — measurement as interaction, not eyesight.</li><li>指月之指 itself, as the hall’s entrance text: words about quantum are fingers; the experiments are where you look up.</li></ul><p style=\"color:#a8a29b\">Roadmap = the founding brief’s first exhibits (proposed, 2026-11-21).</p></section>"}, "zh": {"promise": "由而家起，量子世界對普通人唔再神秘——佢會變成日常話題，連小朋友都得。", "status": "創建中 — 已初始化，首個版本準備中", "sections": "<section class=\"card\"><h2>這是甚麼</h2><p>學校嘅量子館，以 OpenMath 標準建成——真互動行先，絕不含糊帶過嘅神秘主義。核心奇觀，變得可觸摸：疊加態、觀察者／量度問題、糾纏、不確定性、波粒二象性，同埋作為立館展品嘅雙縫實驗。每個比喻都標明係手指，唔係月亮——量子館會教每個圖像喺邊度失效。每張卡都分清：實驗顯示咩、詮釋爭論咩、賣家虛構咩。</p></section><section class=\"card\"><h2>END GOAL 終極目標</h2><p>OpenQuantum 填補創辦人坦白講出嘅缺口：量子力學係佢最鍾意嘅題目，而佢並唔完全明白。DawnSci 計數字；OpenQuantum 令十歲小朋友都識問啱問題。各種詮釋——哥本哈根、多世界、導波——都標明為詮釋，依學校嘅真理標籤紀律。</p></section><section class=\"card\"><h2>ROADMAP 路線圖</h2><ul><li>雙縫實驗，可玩版：逐粒粒子發射，睇住圖案砌出嚟——物理學中最誠實嘅魔術。</li><li>月亮問題，遊戲版：望嗰陣有咩改變——量度係互動，唔係眼力。</li><li>指月之指本身，作為量子館入口文字：關於量子嘅文字係手指；實驗先係抬頭望嘅地方。</li></ul><p style=\"color:#a8a29b\">路線圖＝立派文件嘅首批展品（建議，2026-11-21）。</p></section>"}};
 document.querySelectorAll('[data-lang]').forEach(b=>b.addEventListener('click',()=>{const l=b.dataset.lang;document.querySelectorAll('[data-lang]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.lang===l?'true':'false'));document.getElementById('promise').textContent=I[l].promise;document.getElementById('status').textContent=I[l].status;document.getElementById('sections').innerHTML=I[l].sections;document.documentElement.lang=l==='zh'?'zh-Hant':'en';}));
-</script></body></html>
+</script><!-- Dawn Analytics (PostHog, anonymous, opt-out in footer/settings) -->
+<script>
+/* Dawn Game Analytics — shared fleet module (SINGLE SOURCE, do not fork per game).
+ * Standard: ~/workspace/dawn-game-analytics-standard.md (v1)
+ * Design: hand-rolled PostHog capture-API client. No autocapture, no session
+ * recording, no person profiles, no cookies. Anonymous UUID only.
+ * If PH_KEY is empty the module is a silent no-op (games must never break
+ * because analytics is unconfigured or blocked).
+ *
+ * Usage per product (inline this file, then):
+ *   DA.init({ game: 'nighthunt', version: 'nighthunt-v6-...' });
+ *   DA.track('milestone', { milestone_id: 'first_kill' });
+ * The `game` property is the fleet-wide PRODUCT SLUG carrier (historical name,
+ * kept so games/apps/sites share one field — do not rename). Apps and sites
+ * pass type: DA.init({ game: 'openmusic', type: 'app', version: '...' });
+ * type is 'game' (default) | 'app' | 'site', emitted as `product_type`.
+ * Settings opt-out toggle must call DA.setOptOut(true/false).
+ */
+(function () {
+  'use strict';
+
+  /* ===== CONFIG — the ONLY lines that change per rollout ===== */
+  var PH_KEY = 'phc_Dn2EebGR8eVrLKfQwArtfwxE4cUKQq2NPhwMRph4LqUf'; // PostHog project API key (public client key, phc_...). Empty = inert. Filled 2026-11-30 (Default project 657661, US cloud).
+  var PH_HOST = 'https://us.i.posthog.com'; // Confirm region at key pickup: US cloud = us.i.posthog.com, EU cloud = eu.i.posthog.com.
+  /* ============================================================ */
+
+  var LS_ANON = 'dawn-anon-id';
+  var LS_OFF = 'dawn-analytics-off';
+  var LS_LAST = 'dawn-last-visit';
+
+  var state = {
+    inited: false,
+    enabled: false,
+    game: '',
+    type: 'game',
+    version: '',
+    sessionId: '',
+    startedAt: 0,
+    anonId: '',
+    isReturning: false,
+    queue: [],
+    timer: null
+  };
+
+  function lsGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { window.localStorage.setItem(k, v); } catch (e) {} }
+  function lsDel(k) { try { window.localStorage.removeItem(k); } catch (e) {} }
+
+  function uuid() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+      var r = (Math.random() * 16) | 0, v = c === 'x' ? r : (r & 0x3) | 0x8;
+      return v.toString(16);
+    });
+  }
+
+  function optedOut() {
+    if (lsGet(LS_OFF) === '1') return true;
+    try { if (navigator.doNotTrack === '1' || window.doNotTrack === '1') return true; } catch (e) {}
+    return false;
+  }
+
+  function platform() {
+    var w = window.innerWidth || 0;
+    if (w <= 640) return 'mobile';
+    if (w <= 1024) return 'tablet';
+    return 'desktop';
+  }
+
+  function bucket(sec) {
+    if (sec < 60) return '<60';
+    if (sec < 300) return '60-300';
+    if (sec < 900) return '300-900';
+    return '>900';
+  }
+
+  function baseProps() {
+    return {
+      game: state.game,
+      product_type: state.type,
+      game_version: state.version,
+      lang: (document.documentElement && document.documentElement.lang) || '',
+      session_id: state.sessionId,
+      is_returning: state.isReturning,
+      platform: platform(),
+      $lib: 'dawn-analytics',
+      $lib_version: '1.1.0'
+    };
+  }
+
+  function send(events) {
+    if (!events.length) return;
+    var payload = JSON.stringify({
+      api_key: PH_KEY,
+      batch: events.map(function (e) {
+        return {
+          event: e.event,
+          distinct_id: state.anonId,
+          properties: e.properties,
+          timestamp: e.timestamp
+        };
+      })
+    });
+    var url = PH_HOST + '/batch/';
+    try {
+      if (navigator.sendBeacon) {
+        var blob = new Blob([payload], { type: 'application/json' });
+        if (navigator.sendBeacon(url, blob)) return;
+      }
+    } catch (e) {}
+    try {
+      fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, keepalive: true }).catch(function () {});
+    } catch (e) {}
+  }
+
+  function flush() {
+    if (!state.enabled || !state.queue.length) return;
+    var evts = state.queue.slice();
+    state.queue.length = 0;
+    send(evts);
+  }
+
+  function track(event, props) {
+    if (!state.inited) return;
+    if (optedOut()) { state.enabled = false; return; }
+    if (!state.enabled) return;
+    var p = baseProps();
+    if (props) for (var k in props) if (Object.prototype.hasOwnProperty.call(props, k)) p[k] = props[k];
+    state.queue.push({ event: event, properties: p, timestamp: new Date().toISOString() });
+    if (state.queue.length >= 10) flush();
+  }
+
+  function init(opts) {
+    if (state.inited) return;
+    state.inited = true;
+    opts = opts || {};
+    state.game = opts.game || '';
+    state.type = opts.type || 'game';
+    state.version = opts.version || '';
+    if (!PH_KEY) return; // inert until key is configured
+    if (optedOut()) return;
+
+    var prev = lsGet(LS_ANON);
+    state.isReturning = !!prev;
+    state.anonId = prev || uuid();
+    if (!prev) lsSet(LS_ANON, state.anonId);
+
+    var last = parseInt(lsGet(LS_LAST) || '0', 10);
+    var now = Date.now();
+    lsSet(LS_LAST, String(now));
+
+    state.sessionId = uuid();
+    state.startedAt = now;
+    state.enabled = true;
+
+    track('session_start', {});
+    if (state.isReturning && last) {
+      var days = Math.floor((now - last) / 86400000);
+      track('return_visit', { days_since_last: days });
+    }
+
+    state.timer = setInterval(flush, 5000);
+
+    function endSession() {
+      if (!state.enabled) return;
+      state.enabled = false;
+      var dur = Math.round((Date.now() - state.startedAt) / 1000);
+      var p = baseProps();
+      p.duration_bucket = bucket(dur);
+      state.queue.push({ event: 'session_end', properties: p, timestamp: new Date().toISOString() });
+      flush();
+    }
+    window.addEventListener('pagehide', endSession);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') flush();
+    });
+  }
+
+  function setOptOut(off) {
+    if (off) {
+      track('analytics_optout', {}); // last event before shutdown, if enabled
+      flush();
+      state.enabled = false;
+      lsSet(LS_OFF, '1');
+      lsDel(LS_ANON);
+      if (state.timer) clearInterval(state.timer);
+    } else {
+      lsDel(LS_OFF);
+      // Takes effect next session start (init already ran); flag for games to re-init on reload.
+    }
+  }
+
+  window.DA = {
+    init: init,
+    track: track,
+    setOptOut: setOptOut,
+    flush: flush,
+    _state: state // exposed for probes/tests only
+  };
+})();
+
+/* Dawn Analytics — landing/site minimal set: pageview + cta_click + outbound */
+(function () {
+  if (!window.DA) return;
+  DA.init({ game: 'openquantum', type: 'site', version: 'analytics-v1' });
+  DA.track('pageview', { page: location.pathname });
+  document.addEventListener('click', function (ev) {
+    var el = ev.target;
+    while (el && el !== document) {
+      if (el.getAttribute && el.getAttribute('data-cta')) {
+        DA.track('cta_click', { cta_id: el.getAttribute('data-cta') });
+        break;
+      }
+      el = el.parentNode;
+    }
+    var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
+    if (a) {
+      try {
+        var u = new URL(a.href, location.href);
+        if (u.host && u.host !== location.host) DA.track('outbound', { dest: u.host });
+      } catch (e) {}
+    }
+  }, true);
+})();
+</script>
+
+</body></html>
