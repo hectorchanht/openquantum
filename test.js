@@ -1,0 +1,109 @@
+// OpenQuantum tests — `node test.js`. Fails (exit 1) if any seam breaks:
+// the physics (fringes, dark stripes, one-slit hump), the seeded sampler, URL = state,
+// the page wiring + STATUS truth (EN and 繁中), and — unless OFFLINE=1 — the live page.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const https = require('https');
+const S = require('./doubleslit.js');
+
+let failed = 0, passed = 0;
+function ok(cond, name) { if (cond) passed++; else { failed++; console.error('FAIL ' + name); } }
+
+// --- physics --------------------------------------------------------------------
+ok(Math.abs(S.intensity(0, 2) - 1) < 1e-12 && Math.abs(S.intensity(0, 1) - 1) < 1e-12, 'central bright stripe at u = 0, both modes');
+const minima = S.twoSlitMinima();
+ok(minima.length >= 8, 'several dark stripes across the screen (' + minima.length + ')');
+minima.forEach(u => ok(S.intensity(u, 2) < 1e-12, 'two slits: dark stripe at u=' + u.toFixed(3)));
+const first = minima.find(u => u > 0);
+ok(S.intensity(first, 1) > 0.5, 'one slit: no dark stripe where two slits have one (no fringes)');
+ok(S.intensity(0.3, 2) !== (S.intensity(0.3, 1)), 'two slits differ from one slit');
+// two slits is NOT two one-slit humps added: sum would never be zero at the first minimum
+ok(S.intensity(first, 1) > 0.5 && S.intensity(first, 2) < 1e-12, 'interference, not addition: two-slit zero where one slit is bright');
+for (let u = -1; u <= 1; u += 0.01) {
+  const a = S.intensity(u, 2), b = S.intensity(u, 1);
+  if (!(a >= 0 && a <= 1 && b >= 0 && b <= 1)) { ok(false, 'intensity in [0,1] at ' + u); break; }
+}
+
+// --- sampler -------------------------------------------------------------------
+const a = new S.Experiment(42, 2); a.fire(500);
+const b = new S.Experiment(42, 2); b.fire(200); b.fire(300);
+ok(JSON.stringify(a.hits) === JSON.stringify(b.hits), 'same seed → same screen, however the shots were batched');
+const c = new S.Experiment(43, 2); c.fire(500);
+ok(JSON.stringify(a.hits) !== JSON.stringify(c.hits), 'different seed → different screen');
+ok(a.hits.every(h => h.u >= -1 && h.u <= 1 && h.v >= 0 && h.v < 1), 'every hit lands on the screen');
+ok(new S.Experiment(1, 2).fire(1).length === 1, 'fire one → exactly one dot');
+
+const big = new S.Experiment(7, 2); big.fire(20000);
+const nearDark = big.hits.filter(h => minima.some(m => Math.abs(h.u - m) < 0.01)).length / big.hits.length;
+const nearBright = big.hits.filter(h => Math.abs(h.u) < 0.01).length / big.hits.length;
+ok(nearBright > 15 * nearDark, 'dots pile up on bright stripes, avoid dark ones (bright ' + nearBright.toFixed(4) + ' vs dark band ' + nearDark.toFixed(4) + ')');
+const one = new S.Experiment(7, 1); one.fire(20000);
+const oneDark = one.hits.filter(h => Math.abs(h.u - first) < 0.01).length / one.hits.length;
+ok(oneDark > 0.004, 'one slit: dots DO land where two-slit dark stripe is (' + oneDark.toFixed(4) + ')');
+const hist = S.histogram(big.hits, 100);
+ok(hist.reduce((x, y) => x + y, 0) === 20000, 'histogram counts every dot');
+ok(big.fire(5).length === 0, 'capped at MAX_N, never runs away');
+
+// --- URL = state ---------------------------------------------------------------
+const st = S.parseState('?slits=1&n=240&seed=12345');
+ok(st.slits === 1 && st.n === 240 && st.seed === 12345, 'parse ?slits=1&n=240&seed=12345');
+ok(S.stateQuery(st) === '?slits=1&n=240&seed=12345', 'state → query round-trips');
+ok(S.parseState('').seed === null && S.parseState('').n === 0 && S.parseState('').slits === 2, 'no query → fresh two-slit screen');
+ok(S.parseState('?slits=9&n=-4&seed=abc').slits === 2 && S.parseState('?slits=9&n=-4&seed=abc').n === 0, 'garbage → safe defaults, no throw');
+ok(S.parseState('?n=999999&seed=1').n === S.MAX_N, 'huge n clamped');
+ok(S.parseState('?n=50').n === 0, 'n without seed cannot be reproduced → empty screen');
+const re = new S.Experiment(st.seed, st.slits); re.fire(st.n);
+const re2 = new S.Experiment(st.seed, st.slits); re2.fire(st.n);
+ok(JSON.stringify(re.hits) === JSON.stringify(re2.hits), 'a shared link rebuilds the identical screen');
+
+// --- copy ----------------------------------------------------------------------
+const keys = Object.keys(S.T.en).sort().join();
+ok(keys === Object.keys(S.T.zh).sort().join(), 'EN and 繁中 have the same strings');
+['en', 'zh'].forEach(l => {
+  ok(S.T[l].say(500, 1) !== S.T[l].say(500, 2), l + ': one-slit message differs from two-slit');
+  ok(/10\.1119\/1\.16104/.test(S.T[l].exp), l + ': experiment claim cites Tonomura 1989 DOI');
+  ok(/Copenhagen|哥本哈根/.test(S.T[l].int), l + ': interpretations are named as interpretations');
+});
+
+// --- page ----------------------------------------------------------------------
+const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+function pageChecks(h, where) {
+  ok(/<section class="card slit" id="slit"/.test(h), where + ': exhibit card present');
+  ok(/<canvas role="img"/.test(h), where + ': canvas present with role=img');
+  ok(/<script src="\/doubleslit\.js" defer><\/script>/.test(h), where + ': exhibit script wired');
+  ['data-fire="1"', 'data-fire="10"', 'data-fire="100"', 'data-slits="1"', 'data-slits="2"', 'data-role="predict"', 'data-role="reset"', 'data-role="count"', 'data-role="say"']
+    .forEach(sel => ok(h.includes(sel), where + ': control ' + sel));
+  ok((h.match(/Exhibit № 1 live — the double slit/g) || []).length === 2, where + ': STATUS (EN) says exhibit 1 is live, in markup and dictionary');
+  ok(h.includes('展品 № 1 已上線'), where + ': STATUS (繁中) matches');
+  ok(!h.includes('first release in preparation') && !h.includes('首個版本準備中'), where + ': stale founding STATUS gone');
+  ok(h.includes('The moon question') || h.includes('moon question'), where + ': roadmap kept (next step listed)');
+  ok(h.includes('END GOAL') && h.includes('What it is'), where + ': founding sections kept');
+  ok(h.includes('tag exp') && h.includes('tag sim') && h.includes('tag int'), where + ': three truth labels shown');
+  ok(h.includes('og:image') && h.includes('twitter:card'), where + ': link media card intact');
+}
+pageChecks(html, 'local');
+// pre-rendered copy matches the dictionary (no flash of different text)
+['title', 'lede', 'sim', 'int', 'exp'].forEach(k => ok(html.includes(S.T.en[k]), 'pre-rendered EN "' + k + '" equals dictionary'));
+
+function get(u) {
+  return new Promise((res, rej) => https.get(u, { headers: { 'cache-control': 'no-cache' } }, r => {
+    let d = ''; r.setEncoding('utf8'); r.on('data', x => d += x); r.on('end', () => res({ status: r.statusCode, body: d }));
+  }).on('error', rej));
+}
+
+(async () => {
+  if (process.env.OFFLINE !== '1') {
+    try {
+      const base = 'https://openquantum.dawnstudio.app/';
+      const page = await get(base + '?t=' + Date.now());
+      ok(page.status === 200, 'live: page 200');
+      pageChecks(page.body, 'live');
+      const js = await get(base + 'doubleslit.js?t=' + Date.now());
+      ok(js.status === 200 && js.body.includes('OpenQuantumSlit'), 'live: doubleslit.js served');
+      ok(js.body === fs.readFileSync(path.join(__dirname, 'doubleslit.js'), 'utf8'), 'live: doubleslit.js identical to repo');
+    } catch (e) { ok(false, 'live: unreachable — ' + e.message); }
+  }
+  console.log(passed + ' passed, ' + failed + ' failed');
+  process.exit(failed ? 1 : 0);
+})();
