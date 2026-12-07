@@ -96,6 +96,36 @@ ok(keys === Object.keys(S.T.zh).sort().join(), 'EN and 繁中 have the same stri
   ok(S.T[l].sayDet(500, 2) !== S.T[l].say(500, 2), l + ': detector message differs from interference message');
 });
 
+// --- entrance: 指月之指 ----------------------------------------------------------
+// The 楞嚴經 quote must stay verbatim to the primary source: CBETA T19n0945, 卷2, p0111a08–a10
+// (checked 2026-12-07 against https://cbdata.dila.edu.tw/stable/juans?work=T0945&juan=2):
+// 「如人以手指月示人，彼人因指當應看月，若復觀指以為月體…」
+const CBETA_TEXT = '如人以手指月示人，彼人因指當應看月，若復觀指以為月體，此人豈唯亡失月輪，亦亡其指。';
+const CBETA_URL = 'https://cbetaonline.dila.edu.tw/zh/T19n0945_p0111a08';
+function dict(h) { const m = h.match(/const I=(\{.*?\});\n/); return m ? JSON.parse(m[1]) : null; }
+function gateChecks(h, where) {
+  const I = dict(h);
+  ok(I && I.en.gate && I.zh.gate, where + ': entrance text in both dictionaries');
+  if (!I) return;
+  const gi = h.indexOf('<section class="card gate" id="gate"'), si = h.indexOf('<section class="card slit" id="slit"');
+  ok(gi > 0 && gi < si, where + ': entrance card sits above the exhibits');
+  ok(h.includes(I.en.gate.replace('<h2>', '<h2 id="gate-title">')), where + ': pre-rendered entrance equals EN dictionary');
+  ok(h.includes("getElementById('gate').innerHTML=I[l].gate"), where + ': language switch swaps the entrance text');
+  ['en', 'zh'].forEach(l => {
+    const g = I[l].gate, brk = l === 'en' ? 'Where it breaks:' : '失效之處：';
+    const fingers = (g.match(/class="tag fing"/g) || []).length, breaks = g.split(brk).length - 1;
+    ok(fingers >= 4 && fingers === breaks, l + ' (' + where + '): every finger says where it breaks (' + fingers + ' fingers, ' + breaks + ' breaks)');
+    ok(g.includes('href="#slit"'), l + ' (' + where + '): entrance points at the exhibits');
+    ok(/№ 1/.test(g) && /№ 2/.test(g), l + ' (' + where + '): names both exhibits');
+    ok(g.includes(CBETA_URL) && /945/.test(g) && /111a/.test(g), l + ' (' + where + '): 指月 cited to 楞嚴經 卷二 (T945, p.111a) with the CBETA link');
+  });
+  ok(/Śūraṅgama Sūtra, scroll 2/.test(I.en.gate), where + ': EN names the source');
+  const q = (I.zh.gate.match(/《楞嚴經》卷二：「([^」]+)」/) || [])[1] || '';
+  ok(q.length > 8 && CBETA_TEXT.startsWith(q.replace(/。$/, '')), where + ': 繁中 quote verbatim to CBETA (' + q + ')');
+  ok(!/[咗嘅唔冇喺啲嘢畀睇]/.test(I.zh.gate), where + ': 繁中 entrance in written Chinese');
+  ok(!/[们这说观点视频]/.test(I.zh.gate), where + ': 繁中 entrance has no simplified characters');
+}
+
 // --- page ----------------------------------------------------------------------
 const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 function pageChecks(h, where) {
@@ -105,10 +135,13 @@ function pageChecks(h, where) {
   ['data-fire="1"', 'data-fire="10"', 'data-fire="100"', 'data-slits="1"', 'data-slits="2"', 'data-role="predict"', 'data-role="reset"', 'data-role="count"', 'data-role="say"']
     .forEach(sel => ok(h.includes(sel), where + ': control ' + sel));
   ok(h.includes('data-role="detector"'), where + ': which-path detector toggle present');
-  ok((h.match(/Exhibit № 2 live — the moon question/g) || []).length === 2, where + ': STATUS (EN) says exhibit 2 is live, in markup and dictionary');
-  ok(h.includes('展品 № 2 已上線'), where + ': STATUS (繁中) matches');
+  ok((h.match(/Entrance text live — 指月之指/g) || []).length === 2, where + ': STATUS (EN) says the entrance text is live, in markup and dictionary');
+  ok(h.includes('入口文字已上線 — 指月之指'), where + ': STATUS (繁中) matches');
   ok((h.match(/not eyesight\. <strong>Live above \(2026-12-07\)/g) || []).length === 2 && h.includes('唔係眼力。<strong>已上線'), where + ': roadmap item 2 marked live (EN markup + dictionary, 繁中)');
+  ok((h.match(/where you look up\. <strong>Live above \(2026-12-07\)/g) || []).length === 2 && h.includes('抬頭望嘅地方。<strong>已上線'), where + ': roadmap item 3 marked live (EN markup + dictionary, 繁中)');
   ok(!h.includes('Exhibit № 1 live —') && !h.includes('下一步：月亮問題'), where + ': stale exhibit-1 STATUS gone');
+  ok(!h.includes('Exhibit № 2 live — the moon question') && !h.includes('下一步：指月之指入口文字'), where + ': stale exhibit-2 STATUS gone');
+  gateChecks(h, where);
   ok(!h.includes('first release in preparation') && !h.includes('首個版本準備中'), where + ': stale founding STATUS gone');
   ok(h.includes('The moon question') || h.includes('moon question'), where + ': roadmap kept (next step listed)');
   ok(h.includes('END GOAL') && h.includes('What it is'), where + ': founding sections kept');

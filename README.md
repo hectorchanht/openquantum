@@ -2,4 +2,4 @@
 
 OpenQuantum — a Dawn Studio project, founded 2026-11-21. Live at https://openquantum.dawnstudio.app/
 
-Status: Exhibit № 2 live — the moon question: a which-path detector on the double slit (2026-12-07). Next: 指月之指, the entrance text.
+Status: Entrance text live — 指月之指: words about quantum are fingers; Exhibits № 1 (double slit) and № 2 (the moon question) are where you look up (2026-12-07).
