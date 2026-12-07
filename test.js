@@ -162,7 +162,16 @@ function get(u) {
   if (process.env.OFFLINE !== '1') {
     try {
       const base = 'https://openquantum.dawnstudio.app/';
-      const page = await get(base + '?t=' + Date.now());
+      // CI on push starts before the ~10–20 s deploy lands: wait (max 150 s) for the live page to
+      // equal the repo's, then assert. If it never matches, the checks below fail loudly.
+      // The edge may inject its own analytics beacon tag; that is not ours, so it is stripped first.
+      const served = b => b.replace(/<script[^>]*cloudflareinsights[\s\S]*?<\/script>\n/g, '').trimEnd();
+      let page = await get(base + '?t=' + Date.now());
+      for (let i = 0; i < 30 && served(page.body) !== html.trimEnd(); i++) {
+        await new Promise(r => setTimeout(r, 5000));
+        page = await get(base + '?t=' + Date.now());
+      }
+      ok(served(page.body) === html.trimEnd(), 'live: index.html identical to repo (deploy landed)');
       ok(page.status === 200, 'live: page 200');
       pageChecks(page.body, 'live');
       const js = await get(base + 'doubleslit.js?t=' + Date.now());
