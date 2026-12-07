@@ -45,6 +45,28 @@ const hist = S.histogram(big.hits, 100);
 ok(hist.reduce((x, y) => x + y, 0) === 20000, 'histogram counts every dot');
 ok(big.fire(5).length === 0, 'capped at MAX_N, never runs away');
 
+// --- exhibit № 2: which-path detector ----------------------------------------
+// Detector on ⇒ the path is recorded ⇒ NO zeros at the two-slit dark stripes (two humps added).
+minima.forEach(u => ok(S.pattern(u, 2, true) > 0.005, 'detector on: no dark stripe at u=' + u.toFixed(3) + ' (' + S.pattern(u, 2, true).toFixed(3) + ')'));
+minima.forEach(u => ok(S.pattern(u, 2, false) < 1e-12, 'detector off: dark stripe still at u=' + u.toFixed(3)));
+ok(S.pattern(0.37, 2, true) === S.intensity(0.37, 1), 'detector on = sum of two one-slit humps (normalised envelope)');
+const det = new S.Experiment(7, 2, true); det.fire(20000);
+const detDark = det.hits.filter(h => minima.some(m => Math.abs(h.u - m) < 0.01)).length / det.hits.length;
+ok(detDark > 5 * nearDark, 'detector on: dots fill the two-slit dark stripes (' + detDark.toFixed(4) + ' vs ' + nearDark.toFixed(4) + ' without)');
+const firstDark = det.hits.filter(h => Math.abs(h.u - first) < 0.01).length / det.hits.length;
+ok(firstDark > 0.004, 'detector on: dots land on the first dark stripe (' + firstDark.toFixed(4) + ')');
+ok(det.hits.every(h => h.path === 0 || h.path === 1), 'detector on: every dot carries the recorded path');
+const left = det.hits.filter(h => h.path === 0).length / det.hits.length;
+ok(left > 0.47 && left < 0.53, 'detector on: left/right paths ~50/50 (' + left.toFixed(3) + ')');
+ok(new S.Experiment(7, 1, true).fire(50).every(h => h.path === 0), 'one slit + detector: the only path is recorded');
+ok(big.hits.every(h => !('path' in h)), 'detector off: no path recorded');
+const off = new S.Experiment(42, 2); off.fire(500);
+const offExplicit = new S.Experiment(42, 2, false); offExplicit.fire(500);
+ok(JSON.stringify(off.hits) === JSON.stringify(a.hits) && JSON.stringify(offExplicit.hits) === JSON.stringify(a.hits), 'detector off keeps exhibit № 1 stream (old links still rebuild)');
+const d1 = new S.Experiment(42, 2, true); d1.fire(300);
+const d2 = new S.Experiment(42, 2, true); d2.fire(100); d2.fire(200);
+ok(JSON.stringify(d1.hits) === JSON.stringify(d2.hits), 'detector on: same seed → same screen');
+
 // --- URL = state ---------------------------------------------------------------
 const st = S.parseState('?slits=1&n=240&seed=12345');
 ok(st.slits === 1 && st.n === 240 && st.seed === 12345, 'parse ?slits=1&n=240&seed=12345');
@@ -53,6 +75,10 @@ ok(S.parseState('').seed === null && S.parseState('').n === 0 && S.parseState(''
 ok(S.parseState('?slits=9&n=-4&seed=abc').slits === 2 && S.parseState('?slits=9&n=-4&seed=abc').n === 0, 'garbage → safe defaults, no throw');
 ok(S.parseState('?n=999999&seed=1').n === S.MAX_N, 'huge n clamped');
 ok(S.parseState('?n=50').n === 0, 'n without seed cannot be reproduced → empty screen');
+const sd = S.parseState('?slits=2&n=300&seed=99&detector=1');
+ok(sd.detector === true && S.stateQuery(sd) === '?slits=2&n=300&seed=99&detector=1', 'detector=1 parses and round-trips');
+ok(S.parseState('?slits=2&n=3&seed=9').detector === false && S.parseState('?detector=yes').detector === false, 'detector defaults off; garbage → off');
+ok(!S.stateQuery(S.parseState('?slits=2&n=3&seed=9')).includes('detector'), 'detector off → exhibit № 1 URL unchanged');
 const re = new S.Experiment(st.seed, st.slits); re.fire(st.n);
 const re2 = new S.Experiment(st.seed, st.slits); re2.fire(st.n);
 ok(JSON.stringify(re.hits) === JSON.stringify(re2.hits), 'a shared link rebuilds the identical screen');
@@ -64,6 +90,10 @@ ok(keys === Object.keys(S.T.zh).sort().join(), 'EN and 繁中 have the same stri
   ok(S.T[l].say(500, 1) !== S.T[l].say(500, 2), l + ': one-slit message differs from two-slit');
   ok(/10\.1119\/1\.16104/.test(S.T[l].exp), l + ': experiment claim cites Tonomura 1989 DOI');
   ok(/Copenhagen|哥本哈根/.test(S.T[l].int), l + ': interpretations are named as interpretations');
+  ok(/10\.1103\/PhysRevLett\.75\.3783/.test(S.T[l].expDet), l + ': detector experiment cites Chapman et al. 1995 DOI');
+  ok(/Copenhagen|哥本哈根/.test(S.T[l].intDet) && /collapse|塌縮/.test(S.T[l].intDet), l + ': collapse labelled interpretation-dependent');
+  ok(/photon|光子/.test(S.T[l].moonLede) && /No eye|沒有眼睛/.test(S.T[l].moonLede), l + ': detector is a physical interaction, not an eye');
+  ok(S.T[l].sayDet(500, 2) !== S.T[l].say(500, 2), l + ': detector message differs from interference message');
 });
 
 // --- page ----------------------------------------------------------------------
@@ -74,8 +104,11 @@ function pageChecks(h, where) {
   ok(/<script src="\/doubleslit\.js" defer><\/script>/.test(h), where + ': exhibit script wired');
   ['data-fire="1"', 'data-fire="10"', 'data-fire="100"', 'data-slits="1"', 'data-slits="2"', 'data-role="predict"', 'data-role="reset"', 'data-role="count"', 'data-role="say"']
     .forEach(sel => ok(h.includes(sel), where + ': control ' + sel));
-  ok((h.match(/Exhibit № 1 live — the double slit/g) || []).length === 2, where + ': STATUS (EN) says exhibit 1 is live, in markup and dictionary');
-  ok(h.includes('展品 № 1 已上線'), where + ': STATUS (繁中) matches');
+  ok(h.includes('data-role="detector"'), where + ': which-path detector toggle present');
+  ok((h.match(/Exhibit № 2 live — the moon question/g) || []).length === 2, where + ': STATUS (EN) says exhibit 2 is live, in markup and dictionary');
+  ok(h.includes('展品 № 2 已上線'), where + ': STATUS (繁中) matches');
+  ok((h.match(/not eyesight\. <strong>Live above \(2026-12-07\)/g) || []).length === 2 && h.includes('唔係眼力。<strong>已上線'), where + ': roadmap item 2 marked live (EN markup + dictionary, 繁中)');
+  ok(!h.includes('Exhibit № 1 live —') && !h.includes('下一步：月亮問題'), where + ': stale exhibit-1 STATUS gone');
   ok(!h.includes('first release in preparation') && !h.includes('首個版本準備中'), where + ': stale founding STATUS gone');
   ok(h.includes('The moon question') || h.includes('moon question'), where + ': roadmap kept (next step listed)');
   ok(h.includes('END GOAL') && h.includes('What it is'), where + ': founding sections kept');
@@ -84,7 +117,7 @@ function pageChecks(h, where) {
 }
 pageChecks(html, 'local');
 // pre-rendered copy matches the dictionary (no flash of different text)
-['title', 'lede', 'sim', 'int', 'exp'].forEach(k => ok(html.includes(S.T.en[k]), 'pre-rendered EN "' + k + '" equals dictionary'));
+['title', 'lede', 'sim', 'int', 'exp', 'moonTitle', 'moonLede', 'detector'].forEach(k => ok(html.includes(S.T.en[k]), 'pre-rendered EN "' + k + '" equals dictionary'));
 
 function get(u) {
   return new Promise((res, rej) => https.get(u, { headers: { 'cache-control': 'no-cache' } }, r => {
