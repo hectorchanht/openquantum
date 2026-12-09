@@ -180,7 +180,8 @@ function get(u) {
     } catch (e) { ok(false, 'live: unreachable — ' + e.message); }
   }
   // coverage burn 2026-12-07: helpers, URL edges, page wiring on a fake DOM (see test-coverage.js)
-  const known = require('./test-coverage.js')(ok);
+  // coverage burn 2026-12-09: canvas output, motion, index.html lang switch + analytics (see test-coverage-2.js)
+  const known = require('./test-coverage.js')(ok).concat(require('./test-coverage-2.js')(ok));
   known.forEach(n => console.error('KNOWN BUG ' + n));
   console.log(passed + ' passed, ' + failed + ' failed' + (known.length ? ', ' + known.length + ' known bugs' : ''));
   process.exit(failed ? 1 : 0);
