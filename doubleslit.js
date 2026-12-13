@@ -124,7 +124,7 @@
   var T = {
     en: {
       title: 'Exhibit № 1 — the double slit',
-      lede: 'Fire one particle at a time at a wall with two narrow slits. Each one lands as a single dot. Keep going and watch what the dots do together.',
+      lede: 'Fire particles at two slits, one at a time, and watch the dots add up.',
       fire1: 'Fire one', fire10: 'Fire 10', fire100: 'Fire 100', reset: 'Clear screen',
       slits1: 'One slit', slits2: 'Two slits', slitsLabel: 'Slits open',
       predict: 'Show the predicted pattern',
@@ -145,7 +145,10 @@
       intTag: 'Interpretation',
       int: 'Why one particle “knows” about both slits is where interpretations differ: Copenhagen, many-worlds, pilot-wave. They all predict these same dots. None is shown here as fact.',
       moonTitle: 'Exhibit № 2 — the moon question',
-      moonLede: 'Does the pattern change when someone looks? Turn on the which-path detector: at the slits, a photon bounces off each particle and records which slit it went through. No eye, no person — one collision.',
+      // short line on the surface; the mechanism sits behind the <details> (design lint T7, conv-427)
+      moonLede: 'Does the pattern change when someone looks? Turn on the detector and see.',
+      moonHow: 'How the detector “looks”',
+      moonMore: 'At the slits, a photon bounces off each particle and records which slit it went through. No eye, no person — one collision.',
       detector: 'Which-path detector',
       sayDet: function (n, s) {
         if (n === 0) return 'Detector on. Fire a particle: its dot is coloured by the slit the detector recorded.';
@@ -159,7 +162,7 @@
     },
     zh: {
       title: '展品 № 1 — 雙縫實驗',
-      lede: '向一道開了兩條窄縫的牆，每次只發射一粒粒子。每粒只會落成一點。繼續發射，看看所有點加起來會怎樣。',
+      lede: '向兩條窄縫逐粒發射粒子，看點如何累積。',
       fire1: '發射一粒', fire10: '發射 10 粒', fire100: '發射 100 粒', reset: '清空螢幕',
       slits1: '單縫', slits2: '雙縫', slitsLabel: '打開的縫',
       predict: '顯示理論預測圖案',
@@ -180,7 +183,9 @@
       intTag: '詮釋',
       int: '一粒粒子為何「知道」兩條縫，各派詮釋說法不同：哥本哈根、多世界、導波。它們預測的點完全一樣。本頁不把任何一派當作事實。',
       moonTitle: '展品 № 2 — 月亮問題',
-      moonLede: '有人看的時候，圖案會變嗎？打開路徑偵測器：在縫口，一粒光子撞向每粒粒子，記下它穿過哪條縫。沒有眼睛，沒有人——只是一次碰撞。',
+      moonLede: '有人看的時候，圖案會變嗎？打開偵測器看看。',
+      moonHow: '偵測器怎樣「看」',
+      moonMore: '在縫口，一粒光子撞向每粒粒子，記下它穿過哪條縫。沒有眼睛，沒有人——只是一次碰撞。',
       detector: '路徑偵測器',
       sayDet: function (n, s) {
         if (n === 0) return '偵測器已開。發射一粒：點的顏色即偵測器記下的縫。';

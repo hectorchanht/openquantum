@@ -296,7 +296,7 @@ function run(ok) {
   short.clip.scrollHeight = 600; (cl.winListeners.resize || []).forEach(f => f());
   ok(short.btn.hidden === false, 'clamp: a resize that cuts a card brings its "Read more" back');
   // the markup the script drives: every founding card, in EN markup and both dictionaries, is wrapped and labelled
-  const sec = HTML.match(/<div id="sections">(.*?)<\/div>\n/s)[1];
+  const sec = HTML.match(/<div id="sections"[^>]*>(.*?)<\/div>\n/s)[1];
   ok((sec.match(/<div class="clip">/g) || []).length === 3 && (sec.match(/class="more" aria-expanded="false" data-more="Read more" data-less="Show less" hidden/g) || []).length === 3, 'clamp: EN markup wraps all 3 founding cards with a hidden "Read more"');
   ok((I.en.sections.match(/<div class="clip">/g) || []).length === 3 && (I.zh.sections.match(/data-more="閱讀全文" data-less="收起"/g) || []).length === 3, 'clamp: EN + 繁中 dictionaries carry the same wrap, labels in their own language');
   ok(/#sections \.clip\{max-height:15\.5em;overflow:hidden\}@supports\(max-height:1lh\)\{#sections \.clip\{max-height:10lh\}\}/.test(HTML) && HTML.includes('#sections .open .clip{max-height:none'), 'clamp: CSS cuts the body at 10 lines and lifts the cut when open');

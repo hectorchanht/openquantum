@@ -92,7 +92,7 @@ ok(keys === Object.keys(S.T.zh).sort().join(), 'EN and 繁中 have the same stri
   ok(/Copenhagen|哥本哈根/.test(S.T[l].int), l + ': interpretations are named as interpretations');
   ok(/10\.1103\/PhysRevLett\.75\.3783/.test(S.T[l].expDet), l + ': detector experiment cites Chapman et al. 1995 DOI');
   ok(/Copenhagen|哥本哈根/.test(S.T[l].intDet) && /collapse|塌縮/.test(S.T[l].intDet), l + ': collapse labelled interpretation-dependent');
-  ok(/photon|光子/.test(S.T[l].moonLede) && /No eye|沒有眼睛/.test(S.T[l].moonLede), l + ': detector is a physical interaction, not an eye');
+  ok(/photon|光子/.test(S.T[l].moonMore) && /No eye|沒有眼睛/.test(S.T[l].moonMore), l + ': detector is a physical interaction, not an eye');
   ok(S.T[l].sayDet(500, 2) !== S.T[l].say(500, 2), l + ': detector message differs from interference message');
 });
 
@@ -150,7 +150,26 @@ function pageChecks(h, where) {
 }
 pageChecks(html, 'local');
 // pre-rendered copy matches the dictionary (no flash of different text)
-['title', 'lede', 'sim', 'int', 'exp', 'moonTitle', 'moonLede', 'detector'].forEach(k => ok(html.includes(S.T.en[k]), 'pre-rendered EN "' + k + '" equals dictionary'));
+['title', 'lede', 'sim', 'int', 'exp', 'moonTitle', 'moonLede', 'moonHow', 'moonMore', 'detector'].forEach(k => ok(html.includes(S.T.en[k]), 'pre-rendered EN "' + k + '" equals dictionary'));
+
+// --- design lint seams (T3 conv-411, T7 conv-427) --------------------------------
+// T3: a maskable icon exists, is a real opaque 512px PNG, and is distinct from the "any" icon.
+const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, 'site.webmanifest'), 'utf8'));
+const pngInfo = f => { const d = fs.readFileSync(path.join(__dirname, f)); return { sig: d.slice(0, 8).toString('hex') === '89504e470d0a1a0a', w: d.readUInt32BE(16), h: d.readUInt32BE(20), colour: d[25] }; };
+const mask = manifest.icons.filter(i => String(i.purpose || '').split(/\s+/).includes('maskable'));
+ok(mask.length === 1 && mask[0].sizes === '512x512', 'T3: manifest has one 512px icon with purpose "maskable"');
+ok(manifest.icons.some(i => !i.purpose || /\bany\b/.test(i.purpose)), 'T3: manifest keeps a purpose "any" icon');
+ok(mask.length === 1 && !manifest.icons.some(i => i !== mask[0] && i.src === mask[0].src), 'T3: maskable icon is its own file, not the "any" icon re-tagged');
+manifest.icons.forEach(i => { const f = i.src.replace(/^\//, ''), p = pngInfo(f), [w, h] = i.sizes.split('x').map(Number);
+  ok(p.sig && p.w === w && p.h === h, 'T3: ' + f + ' is a PNG of its declared size ' + i.sizes);
+  ok(p.colour === 2, 'T3: ' + f + ' is opaque RGB (no transparent surround for launchers to paint light)'); });
+// T7: control explanations stay one short line on the surface; the mechanism is behind <details>.
+const weight = t => [...t].reduce((n, ch) => n + (/[　-鿿豈-﫿]/.test(ch) ? 2 : 1), 0);
+['en', 'zh'].forEach(l => ['lede', 'moonLede'].forEach(k => ok(weight(S.T[l][k]) < 80, 'T7: ' + l + ' ' + k + ' is short (' + weight(S.T[l][k]) + ' < 80 weighted chars)')));
+ok(/<details class="how"><summary data-t="moonHow">[^<]+<\/summary><p data-t="moonMore">/.test(html), 'T7: detector mechanism sits inside <details class="how">');
+ok(html.includes('.slit .moon details.how:not([open])>:not(summary){display:none}'), 'T7: closed details body is display:none (lint measures closed content as visible)');
+['<div class="hero" data-design-lint="content">', 'id="gate" aria-labelledby="gate-title" data-design-lint="content">', '<div id="sections" data-design-lint="content">'].forEach(m =>
+  ok(html.includes(m), 'T7: page content (hero promise, entrance text, founding cards) marked as content: ' + m.slice(0, 30)));
 
 function get(u) {
   return new Promise((res, rej) => https.get(u, { headers: { 'cache-control': 'no-cache' } }, r => {
@@ -177,6 +196,10 @@ function get(u) {
       const js = await get(base + 'doubleslit.js?t=' + Date.now());
       ok(js.status === 200 && js.body.includes('OpenQuantumSlit'), 'live: doubleslit.js served');
       ok(js.body === fs.readFileSync(path.join(__dirname, 'doubleslit.js'), 'utf8'), 'live: doubleslit.js identical to repo');
+      const mf = await get(base + 'site.webmanifest?t=' + Date.now());
+      ok(mf.status === 200 && mf.body === fs.readFileSync(path.join(__dirname, 'site.webmanifest'), 'utf8'), 'live: site.webmanifest identical to repo (maskable icon declared)');
+      const mi = await new Promise((res, rej) => https.get(base + 'icon-maskable-512.png?t=' + Date.now(), r => { const c = []; r.on('data', x => c.push(x)); r.on('end', () => res({ status: r.statusCode, body: Buffer.concat(c) })); }).on('error', rej));
+      ok(mi.status === 200 && mi.body.equals(fs.readFileSync(path.join(__dirname, 'icon-maskable-512.png'))), 'live: icon-maskable-512.png identical to repo');
     } catch (e) { ok(false, 'live: unreachable — ' + e.message); }
   }
   // coverage burn 2026-12-07: helpers, URL edges, page wiring on a fake DOM (see test-coverage.js)
