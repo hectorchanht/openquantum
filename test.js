@@ -179,6 +179,10 @@ function get(u) {
       ok(js.body === fs.readFileSync(path.join(__dirname, 'doubleslit.js'), 'utf8'), 'live: doubleslit.js identical to repo');
     } catch (e) { ok(false, 'live: unreachable — ' + e.message); }
   }
-  console.log(passed + ' passed, ' + failed + ' failed');
+  // coverage burn 2026-12-07: helpers, URL edges, page wiring on a fake DOM (see test-coverage.js)
+  // coverage burn 2026-12-09: canvas output, motion, index.html lang switch + analytics (see test-coverage-2.js)
+  const known = require('./test-coverage.js')(ok).concat(require('./test-coverage-2.js')(ok));
+  known.forEach(n => console.error('KNOWN BUG ' + n));
+  console.log(passed + ' passed, ' + failed + ' failed' + (known.length ? ', ' + known.length + ' known bugs' : ''));
   process.exit(failed ? 1 : 0);
 })();
