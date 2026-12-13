@@ -286,7 +286,11 @@ function run(ok) {
   ok(a.sent().length === 2 && a.beacons[0].url === 'https://us.i.posthog.com/batch/', 'analytics: timer flushes the queue to PostHog /batch/');
   const ev = a.sent()[0];
   ok(ev.distinct_id === a.store['dawn-anon-id'] && ev.properties.game === 'openquantum' && ev.properties.product_type === 'site', 'analytics: events carry the anon id + product slug + type');
-  ok(!JSON.stringify(a.beacons[0].body).match(/@|ip"|email/i), 'analytics: payload carries no email / ip field');
+  // Analytics v1.2+ sends $ip:'0.0.0.0' on purpose (a non-empty placeholder stops PostHog storing the request IP):
+  // any other ip-ish value, or an email, is a leak.
+  const body = JSON.stringify(a.beacons[0].body);
+  ok(!body.match(/@|email/i) && (body.match(/"[^"]*ip"\s*:\s*"[^"]*"/gi) || []).every(s => /"\$ip"\s*:\s*"0\.0\.0\.0"/.test(s)), 'analytics: payload carries no email, and $ip only as the 0.0.0.0 placeholder');
+  ok(body.includes('"$geoip_disable":true'), 'analytics: geoip disabled on every event');
   for (let i = 0; i < 9; i++) a.win.DA.track('t' + i);
   ok(a.sent().length === 2, 'analytics: 9 queued events wait');
   a.win.DA.track('t9');
