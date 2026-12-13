@@ -106,7 +106,19 @@ function landing(opts) {
   const docListeners = {}, winListeners = {}, beacons = [], fetches = [];
   const store = Object.assign({}, opts.store || {});
   const els = {};
-  const byId = id => (els[id] = els[id] || { id, textContent: '', innerHTML: '' });
+  // #sections holds fake cards (T17 clamp): each has a .clip (scrollHeight vs clientHeight) and a .more button.
+  const fakeCard = h => {
+    const cls = {}, btn = { hidden: true, textContent: 'Read more', attrs: {}, dataset: { more: 'Read more', less: 'Show less' },
+      setAttribute(k, v) { this.attrs[k] = v; }, closest: sel => (sel === '.more' ? btn : sel === '.card' ? card : null) };
+    const card = { classList: { contains: c => !!cls[c], toggle(c, on) { cls[c] = on === undefined ? !cls[c] : !!on; } }, cls, btn,
+      clip: { scrollHeight: h, clientHeight: Math.min(h, 248) },
+      querySelector: sel => (sel === '.clip' ? card.clip : sel === '.more' ? btn : null) };
+    return card;
+  };
+  const cards = (opts.cardHeights || [400, 120]).map(fakeCard);
+  const byId = id => (els[id] = els[id] || { id, textContent: '', innerHTML: '', listeners: {},
+    addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); },
+    querySelectorAll: sel => (id === 'sections' && sel === '.card' ? cards : []) });
   const langBtns = ['en', 'zh'].map(l => ({
     dataset: { lang: l }, attrs: {}, listeners: {},
     setAttribute(k, v) { this.attrs[k] = v; },
@@ -144,7 +156,7 @@ function landing(opts) {
   const errors = [];
   inlineScripts().forEach(src => { try { vm.runInContext(src, win); } catch (e) { errors.push(e.message); } });
   const sent = () => beacons.concat(fetches).reduce((a, b) => a.concat(b.body.batch), []);
-  return { win, store, els, langBtns, docListeners, winListeners, beacons, fetches, errors, sent, tick: () => intervalFn && intervalFn(), hasInterval: () => !!intervalFn };
+  return { win, store, els, cards, langBtns, docListeners, winListeners, beacons, fetches, errors, sent, tick: () => intervalFn && intervalFn(), hasInterval: () => !!intervalFn };
 }
 
 function run(ok) {
@@ -265,6 +277,29 @@ function run(ok) {
   (lp.langBtns[0].listeners.click || []).forEach(f => f());
   ok(lp.win.document.documentElement.lang === 'en' && lp.els.status.textContent === I.en.status, 'landing: back to EN restores EN');
   ok(HTML.includes('aria-labelledby="gate-title"'), 'landing: something references #gate-title, so the id must survive the swap');
+
+  // --- 3a'. T17 card clamp (conv-463): ≤10 lines on the surface, "Read more" opens the rest in place --------------
+  const cl = landing({ dnt: '1' });
+  const [tall, short] = cl.cards;
+  ok(tall.btn.hidden === false && tall.cls.clamped === true, 'clamp: a card cut at 10 lines shows "Read more" and the fade');
+  ok(short.btn.hidden === true && !short.cls.clamped, 'clamp: a card that fits shows no "Read more"');
+  const clickMore = c => (cl.els.sections.listeners.click || []).forEach(f => f({ target: { closest: sel => c.btn.closest(sel) } }));
+  clickMore(tall);
+  ok(tall.cls.open === true && tall.btn.attrs['aria-expanded'] === 'true' && tall.btn.textContent === 'Show less' && !tall.cls.clamped && tall.btn.hidden === false,
+    'clamp: "Read more" opens the full text, says "Show less", aria-expanded=true');
+  clickMore(tall);
+  ok(!tall.cls.open && tall.btn.attrs['aria-expanded'] === 'false' && tall.btn.textContent === 'Read more' && tall.cls.clamped === true, 'clamp: "Show less" clamps it again');
+  (cl.els.sections.listeners.click || []).forEach(f => f({ target: { closest: () => null } }));
+  ok(!tall.cls.open, 'clamp: a click elsewhere in the cards changes nothing');
+  tall.btn.hidden = true; (cl.langBtns[1].listeners.click || []).forEach(f => f());
+  ok(tall.btn.hidden === false, 'clamp: the language swap re-measures the new cards');
+  short.clip.scrollHeight = 600; (cl.winListeners.resize || []).forEach(f => f());
+  ok(short.btn.hidden === false, 'clamp: a resize that cuts a card brings its "Read more" back');
+  // the markup the script drives: every founding card, in EN markup and both dictionaries, is wrapped and labelled
+  const sec = HTML.match(/<div id="sections">(.*?)<\/div>\n/s)[1];
+  ok((sec.match(/<div class="clip">/g) || []).length === 3 && (sec.match(/class="more" aria-expanded="false" data-more="Read more" data-less="Show less" hidden/g) || []).length === 3, 'clamp: EN markup wraps all 3 founding cards with a hidden "Read more"');
+  ok((I.en.sections.match(/<div class="clip">/g) || []).length === 3 && (I.zh.sections.match(/data-more="閱讀全文" data-less="收起"/g) || []).length === 3, 'clamp: EN + 繁中 dictionaries carry the same wrap, labels in their own language');
+  ok(/#sections \.clip\{max-height:15\.5em;overflow:hidden\}@supports\(max-height:1lh\)\{#sections \.clip\{max-height:10lh\}\}/.test(HTML) && HTML.includes('#sections .open .clip{max-height:none'), 'clamp: CSS cuts the body at 10 lines and lifts the cut when open');
 
   // --- 3b. Dawn Analytics -------------------------------------------------------------
   // Do-Not-Track: nothing stored, nothing sent.
