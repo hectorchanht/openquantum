@@ -397,6 +397,7 @@ function run(ok) {
 }
 
 module.exports = run;
+module.exports.landing = landing; // reused by test-coverage-3.js
 if (require.main === module) {
   let passed = 0, failed = 0;
   const known = run((c, n) => { if (c) passed++; else { failed++; console.error('FAIL ' + n); } });
