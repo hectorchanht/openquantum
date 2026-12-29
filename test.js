@@ -206,7 +206,8 @@ function get(u) {
   // coverage burn 2026-12-09: canvas output, motion, index.html lang switch + analytics (see test-coverage-2.js)
   // coverage burn 2026-12-14: analytics error capture, guardrails, buckets, resetId (see test-coverage-3.js)
   // coverage burn 2026-12-21: smoke gate, chrome wrapper, icon maker, static page seams, bfcache (see test-coverage-4.js)
-  const known = require('./test-coverage.js')(ok).concat(require('./test-coverage-2.js')(ok), require('./test-coverage-3.js')(ok), require('./test-coverage-4.js')(ok));
+  // coverage burn 2026-12-28: publish guard, live smoke gate, mid-stream changes (see test-coverage-5.js)
+  const known = require('./test-coverage.js')(ok).concat(require('./test-coverage-2.js')(ok), require('./test-coverage-3.js')(ok), require('./test-coverage-4.js')(ok), require('./test-coverage-5.js')(ok));
   known.forEach(n => console.error('KNOWN BUG ' + n));
   console.log(passed + ' passed, ' + failed + ' failed' + (known.length ? ', ' + known.length + ' known bugs' : ''));
   process.exit(failed ? 1 : 0);

@@ -397,6 +397,7 @@ function run(ok) {
 }
 
 module.exports = run;
+module.exports.page = page; // reused by test-coverage-5.js
 module.exports.landing = landing; // reused by test-coverage-3.js
 if (require.main === module) {
   let passed = 0, failed = 0;
