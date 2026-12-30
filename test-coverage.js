@@ -190,11 +190,15 @@ function run(ok) {
   return known;
 }
 
-module.exports = run;
-if (require.main === module) {
+// Runs one coverage file from the command line; test-coverage-2/3/4.js use it too.
+function main(run) {
   let passed = 0, failed = 0;
   const known = run((c, n) => { if (c) passed++; else { failed++; console.error('FAIL ' + n); } });
   known.forEach(n => console.error('KNOWN BUG ' + n));
   console.log(passed + ' passed, ' + failed + ' failed, ' + known.length + ' known bugs');
   process.exit(failed ? 1 : 0);
 }
+
+module.exports = run;
+module.exports.main = main;
+if (require.main === module) main(run);

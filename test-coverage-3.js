@@ -153,10 +153,4 @@ function run(ok) {
 }
 
 module.exports = run;
-if (require.main === module) {
-  let passed = 0, failed = 0;
-  const known = run((c, n) => { if (c) passed++; else { failed++; console.error('FAIL ' + n); } });
-  known.forEach(n => console.error('KNOWN BUG ' + n));
-  console.log(passed + ' passed, ' + failed + ' failed, ' + known.length + ' known bugs');
-  process.exit(failed ? 1 : 0);
-}
+if (require.main === module) require('./test-coverage.js').main(run);
