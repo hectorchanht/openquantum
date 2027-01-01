@@ -200,6 +200,16 @@ function get(u) {
       ok(mf.status === 200 && mf.body === fs.readFileSync(path.join(__dirname, 'site.webmanifest'), 'utf8'), 'live: site.webmanifest identical to repo (maskable icon declared)');
       const mi = await new Promise((res, rej) => https.get(base + 'icon-maskable-512.png?t=' + Date.now(), r => { const c = []; r.on('data', x => c.push(x)); r.on('end', () => res({ status: r.statusCode, body: Buffer.concat(c) })); }).on('error', rej));
       ok(mi.status === 200 && mi.body.equals(fs.readFileSync(path.join(__dirname, 'icon-maskable-512.png'))), 'live: icon-maskable-512.png identical to repo');
+      const sw = await get(base + 'sw.js?t=' + Date.now());
+      ok(sw.status === 200 && sw.body === fs.readFileSync(path.join(__dirname, 'sw.js'), 'utf8'), 'live: sw.js identical to repo (offline file list)');
+      // Shared files this page cannot do without: a 404 there breaks the language hop or offline use here, silently.
+      const shared = {};
+      for (const f of ['dawn-lang/v1/dawn-lang.js', 'dawn-offline/v1/dawn-offline.js', 'dawn-offline/v1/dawn-offline-sw.js']) {
+        const r = await get('https://dawnstudio.app/lib/' + f + '?t=' + Date.now());
+        shared[f] = r.body;
+        ok(r.status === 200 && r.body.length > 200 && !/^\s*</.test(r.body), 'live: shared ' + f + ' served as a script');
+      }
+      require('./test-coverage-6.js').hop(ok, shared['dawn-lang/v1/dawn-lang.js']);
     } catch (e) { ok(false, 'live: unreachable — ' + e.message); }
   }
   // coverage burn 2026-12-07: helpers, URL edges, page wiring on a fake DOM (see test-coverage.js)
@@ -207,7 +217,8 @@ function get(u) {
   // coverage burn 2026-12-14: analytics error capture, guardrails, buckets, resetId (see test-coverage-3.js)
   // coverage burn 2026-12-21: smoke gate, chrome wrapper, icon maker, static page seams, bfcache (see test-coverage-4.js)
   // coverage burn 2026-12-28: publish guard, live smoke gate, mid-stream changes (see test-coverage-5.js)
-  const known = require('./test-coverage.js')(ok).concat(require('./test-coverage-2.js')(ok), require('./test-coverage-3.js')(ok), require('./test-coverage-4.js')(ok), require('./test-coverage-5.js')(ok));
+  // coverage burn 2027-01-01: theme, offline file list, language hop (see test-coverage-6.js)
+  const known = require('./test-coverage.js')(ok).concat(require('./test-coverage-2.js')(ok), require('./test-coverage-3.js')(ok), require('./test-coverage-4.js')(ok), require('./test-coverage-5.js')(ok), require('./test-coverage-6.js')(ok));
   known.forEach(n => console.error('KNOWN BUG ' + n));
   console.log(passed + ' passed, ' + failed + ' failed' + (known.length ? ', ' + known.length + ' known bugs' : ''));
   process.exit(failed ? 1 : 0);

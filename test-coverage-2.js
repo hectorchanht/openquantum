@@ -397,6 +397,6 @@ function run(ok) {
 }
 
 module.exports = run;
-module.exports.page = page; // reused by test-coverage-5.js
-module.exports.landing = landing; // reused by test-coverage-3.js
+module.exports.page = page; // reused by test-coverage-5.js and 6
+module.exports.landing = landing; // reused by test-coverage-3.js and 6
 if (require.main === module) require('./test-coverage.js').main(run);
