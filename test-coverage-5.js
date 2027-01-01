@@ -26,7 +26,7 @@ function publishGuard(ok) {
   const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: __dirname, encoding: 'utf8' }).split('\0').filter(Boolean);
   // Pages serves `exclude` paths without asking the function, so the list itself is half of the guard.
   const fileOf = p => (p === '/' ? 'index.html' : [p.slice(1), p.slice(1) + '.html'].find(f => tracked.includes(f)));
-  const SITE = /^(index\.html|404\.html|doubleslit\.js|dawn-chrome\.json|site\.webmanifest|[\w-]+\.(png|ico|svg))$/;
+  const SITE = /^(index\.html|404\.html|doubleslit\.js|sw\.js|dawn-chrome\.json|site\.webmanifest|[\w-]+\.(png|ico|svg))$/;
   ok(routes.version === 1 && routes.include.join() === '/*', 'publish: every path goes through the guard unless allowlisted');
   const odd = routes.exclude.filter(p => !SITE.test(fileOf(p) || ''));
   ok(routes.exclude.length > 0 && odd.length === 0, 'publish: the allowlist names only real site files, no wildcards (' + odd.join() + ')');
